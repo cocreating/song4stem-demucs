@@ -1,0 +1,354 @@
+# Spleeter-First App Request
+
+This document is the implementation request for building a new application from scratch that uses Deezer Spleeter as the primary separation provider.
+
+## 1) Product brief
+
+- Product name: `song4Stem Spleeter Edition` (working title)
+- Product type: local desktop application
+- Primary job: import one song and export 4 stems:
+  - vocals
+  - drums
+  - bass
+  - other
+- Primary inference engine:
+  - Spleeter 4-stem provider
+- Secondary inference strategy:
+  - optional pluggable provider contract for future backends
+
+## 2) Product goals
+
+- Deliver a simple local-first stem separation workflow.
+- Make Spleeter the default and primary provider.
+- Keep the app usable by non-technical creators.
+- Preserve a provider abstraction so newer backends can be added later.
+- Treat provider readiness as a first-class UX concept.
+
+## 3) Non-goals for v1
+
+- Cloud inference
+- Batch multi-song processing
+- DAW plugin integration
+- Real-time live separation
+- Advanced model training or fine-tuning UI
+
+## 4) Target users
+
+- Musicians extracting stems for remix or practice
+- DJs creating instrumental or vocal edits
+- Content creators isolating music components locally
+
+## 5) Core user flow
+
+1. User opens the app.
+2. App checks provider availability.
+3. User imports one audio file by picker or drag/drop.
+4. User sees selected provider and runtime readiness state.
+5. User starts separation.
+6. App shows staged progress:
+   - validate input
+   - prepare runtime
+   - run provider
+   - collect stems
+   - write outputs
+7. User auditions stems in-app.
+8. User exports stems to a chosen folder.
+
+## 6) Primary feature set
+
+### Input and validation
+
+- Native file picker
+- Drag/drop input
+- Supported formats:
+  - wav
+  - mp3
+  - flac
+  - aiff / aif
+  - m4a
+- Input validation before job start
+- Clear errors for:
+  - unsupported extension
+  - missing file
+  - unreadable file
+
+### Provider management
+
+- Spleeter shown as the default provider
+- Provider status surface:
+  - ready
+  - planned
+  - stub
+- Provider runnability surface:
+  - runnable / not runnable
+  - exact reason when blocked
+- Future provider support via stable provider interface
+
+### Separation job UX
+
+- Single active job at a time
+- Progress updates from backend
+- Cancel current job
+- Completed / failed / canceled states
+- Clear mapping from runtime failures to user-facing messages
+
+### Stem playback and export
+
+- 4-stem mixer
+- mute / solo / volume per stem
+- preview waveform per stem
+- export stems as WAV
+
+## 7) Technical architecture
+
+### Desktop shell
+
+- Tauri v2
+- Rust backend as job and provider orchestrator
+- Vue 3 + TypeScript frontend
+
+### Architectural principles
+
+1. Rust is the source of truth for job lifecycle.
+2. Frontend only reflects state and triggers commands.
+3. Provider runtime checks happen before a job is queued.
+4. Each provider returns the same normalized output contract.
+5. External ML runtimes are isolated behind provider implementations.
+
+### Backend layers
+
+- `commands`
+  - typed Tauri command boundary
+- `state`
+  - active provider
+  - active job
+  - job snapshots
+- `inference`
+  - provider trait
+  - provider registry
+  - separation request/result models
+- `audio`
+  - decode
+  - normalize
+  - preview waveform generation
+  - write rendered WAV outputs
+- `error`
+  - stable internal error enum
+  - frontend-safe command error mapping
+
+### Provider contract
+
+Every provider must implement:
+
+- `descriptor()`
+  - id
+  - display name
+  - description
+  - availability
+  - can_run
+  - unavailable_reason
+- `separate()`
+  - consume normalized request
+  - report staged progress
+  - honor cancellation
+  - return rendered stem metadata
+
+## 8) Spleeter runtime logic
+
+### Primary runtime model
+
+- Launch Spleeter through a dedicated Python environment.
+- Execute via:
+  - `python -m spleeter separate -p spleeter:4stems -o <output> <input>`
+- Treat Python runtime and `ffmpeg` as external dependencies.
+
+### Runtime prerequisites
+
+- Compatible Python environment with Spleeter installed
+- `ffmpeg` available on PATH or explicitly configured
+- Local filesystem write access for output artifacts
+
+### Readiness checks before run
+
+- Python binary exists and is runnable
+- `import spleeter` succeeds
+- `ffmpeg -version` succeeds
+- input file exists
+- output directory can be created
+
+### Output expectations
+
+Spleeter writes:
+
+- `vocals.wav`
+- `drums.wav`
+- `bass.wav`
+- `other.wav`
+
+The backend must:
+
+- validate those files exist
+- copy them to app-owned output names
+- generate waveform previews
+- return typed `StemTrack` records
+
+## 9) Frontend state model
+
+The frontend should maintain:
+
+- runtime type
+- provider list
+- active provider id
+- selected input file
+- current job
+- export state
+- mixer controls
+- error message
+
+The frontend should never infer provider readiness on its own. It should render backend-supplied capability state.
+
+## 10) Command and event contract
+
+### Commands
+
+- `list_provider_state`
+- `set_active_provider`
+- `start_separation`
+- `get_job`
+- `cancel_separation`
+- `export_stems`
+
+### Events
+
+- `song4stem://job-progress`
+- `song4stem://job-completed`
+- `song4stem://job-failed`
+
+## 11) Suggested directory design
+
+- `src-tauri/src/commands.rs`
+- `src-tauri/src/state.rs`
+- `src-tauri/src/audio.rs`
+- `src-tauri/src/error.rs`
+- `src-tauri/src/inference/mod.rs`
+- `src-tauri/src/inference/providers/spleeter.rs`
+- `src/types/models.ts`
+- `src/services/tauri-client.ts`
+- `src/stores/useSeparatorStore.ts`
+- `src/components/*`
+
+## 12) Phased implementation plan
+
+### Phase 0: Project bootstrap
+
+- create Tauri + Vue + TypeScript shell
+- define typed models on frontend and backend
+- add basic docs
+
+Acceptance:
+
+- app launches
+- provider state loads
+- no real inference yet
+
+### Phase 1: Workflow shell
+
+- drag/drop and picker import
+- mock job lifecycle
+- 4-stem mixer shell
+- export flow scaffold
+
+Acceptance:
+
+- one mock provider runs end-to-end
+- UI handles queued/running/completed/failed states
+
+### Phase 2: Provider framework hardening
+
+- stable provider trait
+- provider descriptor metadata
+- progress reporting contract
+- cancellation path
+- single-active-job guard
+
+Acceptance:
+
+- provider readiness appears in UI
+- invalid providers cannot start jobs
+
+### Phase 3: Spleeter runtime integration
+
+- implement `SpleeterProvider`
+- add Python + `ffmpeg` readiness checks
+- shell out to Spleeter CLI
+- collect and normalize outputs
+
+Acceptance:
+
+- one real input song produces 4 output stems
+- failure paths return actionable errors
+
+### Phase 4: Playback and export completion
+
+- render preview waveforms
+- stem audition
+- export real WAV outputs
+
+Acceptance:
+
+- exported stems open in external tools
+- mixer controls work on real stems
+
+### Phase 5: Quality and packaging pass
+
+- benchmark common track lengths
+- improve status messaging
+- document installation constraints
+- test packaging and distribution
+
+Acceptance:
+
+- install/run docs are accurate
+- runtime blockers are reported clearly
+
+## 13) Acceptance criteria for v1
+
+- User can import one song and separate it locally.
+- Spleeter is the default provider.
+- If Spleeter is not runnable, the app explains why before start.
+- Separation produces 4 valid WAV stem files.
+- User can audition and export stems.
+- App never silently falls back to another provider.
+
+## 14) Risks and constraints
+
+### Apple Silicon packaging risk
+
+- Official Spleeter currently depends on TensorFlow packaging that may not work natively on macOS arm64 in all environments.
+- The app must treat this as a runtime/environment issue, not hide it.
+
+### External runtime fragility
+
+- Python dependency drift
+- `ffmpeg` path issues
+- Spleeter CLI behavior changes across versions
+
+### Product risk
+
+- Spleeter is not state of the art by current 2026 separation standards.
+- The app should be architected so newer providers can later replace it as the preferred engine without a frontend rewrite.
+
+## 15) Recommended follow-up after v1
+
+1. Add a newer provider while keeping Spleeter as compatibility mode.
+2. Add provider-specific benchmark docs.
+3. Add fixture-based integration tests for output artifact validation.
+4. Add an installation helper for external runtime setup.
+
+## 16) Request summary
+
+Build a local desktop app that is simple, typed, and explicit about runtime readiness.
+
+Use Spleeter as the primary provider for v1.
+
+Do not build the architecture in a way that locks the app permanently to Spleeter.
