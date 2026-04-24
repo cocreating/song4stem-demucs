@@ -7,6 +7,12 @@ pub struct ProviderRegistry {
     providers: HashMap<String, Box<dyn SeparationProvider>>,
 }
 
+impl Default for ProviderRegistry {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl ProviderRegistry {
     pub fn new() -> Self {
         Self {

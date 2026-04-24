@@ -1,6 +1,7 @@
 pub mod commands;
 pub mod inference;
 pub mod state;
+pub mod error;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {

@@ -1,23 +1,27 @@
-use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::Arc;
+use async_trait::async_trait;
+use tokio_util::sync::CancellationToken;
+use tokio::time::{sleep, Duration};
 
+use crate::error::AppError;
 use crate::inference::models::{
     ProviderDescriptor, ProviderProgress, ProviderReadiness, SeparationRequest, SeparationResult, StemTrack
 };
 
+#[async_trait]
 pub trait SeparationProvider: Send + Sync {
     fn descriptor(&self) -> ProviderDescriptor;
     
-    fn separate(
+    async fn separate(
         &self,
         request: SeparationRequest,
         progress_callback: Box<dyn Fn(ProviderProgress) + Send>,
-        cancel_token: Arc<AtomicBool>,
-    ) -> Result<SeparationResult, String>;
+        cancel_token: CancellationToken,
+    ) -> Result<SeparationResult, AppError>;
 }
 
 pub struct MockProvider;
 
+#[async_trait]
 impl SeparationProvider for MockProvider {
     fn descriptor(&self) -> ProviderDescriptor {
         ProviderDescriptor {
@@ -30,15 +34,17 @@ impl SeparationProvider for MockProvider {
         }
     }
 
-    fn separate(
+    async fn separate(
         &self,
         request: SeparationRequest,
         progress_callback: Box<dyn Fn(ProviderProgress) + Send>,
-        cancel_token: Arc<AtomicBool>,
-    ) -> Result<SeparationResult, String> {
-        std::thread::sleep(std::time::Duration::from_secs(1));
-        if cancel_token.load(Ordering::Relaxed) {
-            return Err("Canceled by user".to_string());
+        cancel_token: CancellationToken,
+    ) -> Result<SeparationResult, AppError> {
+        tokio::select! {
+            _ = sleep(Duration::from_secs(1)) => {}
+            _ = cancel_token.cancelled() => {
+                return Err(AppError::Canceled);
+            }
         }
 
         progress_callback(ProviderProgress {
@@ -47,9 +53,11 @@ impl SeparationProvider for MockProvider {
         });
 
         for _ in 0..6 {
-            std::thread::sleep(std::time::Duration::from_millis(500));
-            if cancel_token.load(Ordering::Relaxed) {
-                return Err("Canceled by user".to_string());
+            tokio::select! {
+                _ = sleep(Duration::from_millis(500)) => {}
+                _ = cancel_token.cancelled() => {
+                    return Err(AppError::Canceled);
+                }
             }
         }
 

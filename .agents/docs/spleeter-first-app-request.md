@@ -239,7 +239,7 @@ The frontend should never infer provider readiness on its own. It should render 
 
 ## 12) Phased implementation plan
 
-### Phase 0: Project bootstrap
+### Phase 0: Project bootstrap (Status: Complete)
 
 - create Tauri + Vue + TypeScript shell
 - define typed models on frontend and backend
@@ -251,7 +251,7 @@ Acceptance:
 - provider state loads
 - no real inference yet
 
-### Phase 1: Workflow shell
+### Phase 1: Workflow shell (Status: Complete)
 
 - drag/drop and picker import
 - mock job lifecycle
@@ -263,7 +263,7 @@ Acceptance:
 - one mock provider runs end-to-end
 - UI handles queued/running/completed/failed states
 
-### Phase 2: Provider framework hardening
+### Phase 2: Provider framework hardening (Status: Complete)
 
 - stable provider trait
 - provider descriptor metadata
@@ -276,7 +276,7 @@ Acceptance:
 - provider readiness appears in UI
 - invalid providers cannot start jobs
 
-### Phase 3: Spleeter runtime integration
+### Phase 3: Spleeter runtime integration (Status: Complete)
 
 - implement `SpleeterProvider`
 - add Python + `ffmpeg` readiness checks
@@ -288,7 +288,7 @@ Acceptance:
 - one real input song produces 4 output stems
 - failure paths return actionable errors
 
-### Phase 4: Playback and export completion
+### Phase 4: Playback and export completion (Status: Next)
 
 - render preview waveforms
 - stem audition
