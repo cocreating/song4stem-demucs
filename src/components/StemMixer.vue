@@ -1,30 +1,173 @@
 <script setup lang="ts">
+import { ref, onMounted, onUnmounted, nextTick } from 'vue';
+import WaveSurfer from 'wavesurfer.js';
+import { convertFileSrc } from '@tauri-apps/api/core';
 import type { StemTrack } from '../types/models';
 
-defineProps<{
+const props = defineProps<{
   stems: StemTrack[];
 }>();
 
 const emit = defineEmits<{
   (e: 'export'): void
 }>();
+
+const waveformContainers = ref<HTMLElement[]>([]);
+const wavesurfers = ref<WaveSurfer[]>([]);
+const isPlaying = ref(false);
+const allReady = ref(false);
+let readyCount = 0;
+
+// State per track
+const trackVolumes = ref<number[]>([]);
+const trackMutes = ref<boolean[]>([]);
+const trackSolos = ref<boolean[]>([]);
+
+onMounted(async () => {
+  await nextTick();
+  
+  // Initialize state arrays
+  trackVolumes.value = props.stems.map(() => 75);
+  trackMutes.value = props.stems.map(() => false);
+  trackSolos.value = props.stems.map(() => false);
+
+  props.stems.forEach((stem, index) => {
+    const container = waveformContainers.value[index];
+    if (!container) return;
+
+    const ws = WaveSurfer.create({
+      container,
+      waveColor: '#42d392',
+      progressColor: '#647eff',
+      cursorColor: '#ffffff',
+      height: 60,
+      normalize: true,
+      barWidth: 2,
+      barGap: 1,
+      barRadius: 2,
+    });
+
+    const assetUrl = convertFileSrc(stem.file_path);
+    ws.load(assetUrl);
+
+    ws.on('ready', () => {
+      readyCount++;
+      if (readyCount === props.stems.length) {
+        allReady.value = true;
+      }
+      ws.setVolume(trackVolumes.value[index] / 100);
+    });
+
+    // Keep all tracks in sync if the user seeks on one of them
+    ws.on('interaction', () => {
+      const currentTime = ws.getCurrentTime();
+      wavesurfers.value.forEach((otherWs, i) => {
+        if (i !== index) {
+          otherWs.setTime(currentTime);
+        }
+      });
+    });
+
+    ws.on('finish', () => {
+      if (index === 0) {
+        isPlaying.value = false;
+        wavesurfers.value.forEach(w => w.stop());
+      }
+    });
+
+    wavesurfers.value.push(ws);
+  });
+});
+
+onUnmounted(() => {
+  wavesurfers.value.forEach(ws => ws.destroy());
+});
+
+const togglePlayPause = () => {
+  if (!allReady.value) return;
+  
+  isPlaying.value = !isPlaying.value;
+  wavesurfers.value.forEach(ws => {
+    if (isPlaying.value) {
+      ws.play();
+    } else {
+      ws.pause();
+    }
+  });
+};
+
+const updateVolume = (index: number) => {
+  const ws = wavesurfers.value[index];
+  if (ws && !trackMutes.value[index]) {
+    // If there is any solo active, and this track is not soloed, keep it 0
+    const anySolo = trackSolos.value.some(s => s);
+    if (anySolo && !trackSolos.value[index]) {
+      ws.setVolume(0);
+    } else {
+      ws.setVolume(trackVolumes.value[index] / 100);
+    }
+  }
+};
+
+const toggleMute = (index: number) => {
+  trackMutes.value[index] = !trackMutes.value[index];
+  applyVolumes();
+};
+
+const toggleSolo = (index: number) => {
+  trackSolos.value[index] = !trackSolos.value[index];
+  applyVolumes();
+};
+
+const applyVolumes = () => {
+  const anySolo = trackSolos.value.some(s => s);
+  
+  wavesurfers.value.forEach((ws, i) => {
+    if (trackMutes.value[i] || (anySolo && !trackSolos.value[i])) {
+      ws.setVolume(0);
+    } else {
+      ws.setVolume(trackVolumes.value[i] / 100);
+    }
+  });
+};
 </script>
 
 <template>
   <div class="mixer">
-    <h2>4-Stem Mixer Shell</h2>
+    <div class="mixer-header">
+      <h2>4-Stem Mixer</h2>
+      <button 
+        class="play-btn" 
+        :disabled="!allReady"
+        @click="togglePlayPause"
+      >
+        {{ !allReady ? 'Loading...' : (isPlaying ? 'Pause' : 'Play') }}
+      </button>
+    </div>
+    
     <div class="tracks">
-      <div v-for="stem in stems" :key="stem.name" class="track">
-        <div class="track-header">
+      <div v-for="(stem, index) in stems" :key="stem.name" class="track">
+        <div class="track-controls">
           <span class="name">{{ stem.name.toUpperCase() }}</span>
-          <div class="controls">
-            <button class="mute-btn">M</button>
-            <button class="solo-btn">S</button>
+          <div class="buttons">
+            <button 
+              :class="['ctrl-btn', { active: trackMutes[index] }]" 
+              @click="toggleMute(index)"
+            >M</button>
+            <button 
+              :class="['ctrl-btn', 'solo', { active: trackSolos[index] }]" 
+              @click="toggleSolo(index)"
+            >S</button>
           </div>
+          <input 
+            type="range" 
+            min="0" max="100" 
+            v-model="trackVolumes[index]" 
+            @input="updateVolume(index)" 
+            class="vol-slider"
+          />
         </div>
-        <div class="volume">
-          <input type="range" min="0" max="100" value="75" />
-        </div>
+        <div class="waveform-container" ref="waveformContainers"></div>
       </div>
     </div>
     
@@ -42,44 +185,89 @@ const emit = defineEmits<{
   border-radius: 12px;
   border: 1px solid #333;
 }
+.mixer-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 1rem;
+}
+.play-btn {
+  background-color: #42d392;
+  color: #121212;
+  border: none;
+  padding: 0.8rem 2rem;
+  border-radius: 20px;
+  font-weight: bold;
+  font-size: 1.1rem;
+  cursor: pointer;
+  transition: transform 0.2s;
+}
+.play-btn:disabled {
+  background-color: #555;
+  cursor: not-allowed;
+  transform: none;
+}
+.play-btn:not(:disabled):hover {
+  transform: scale(1.05);
+}
 .tracks {
   display: flex;
   flex-direction: column;
-  gap: 1rem;
+  gap: 1.5rem;
   margin-top: 1.5rem;
 }
 .track {
   display: flex;
   align-items: center;
-  justify-content: space-between;
   background-color: #242424;
   padding: 1rem;
   border-radius: 8px;
-}
-.track-header {
-  display: flex;
-  align-items: center;
   gap: 1rem;
+}
+.track-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
   width: 150px;
+  flex-shrink: 0;
 }
 .name {
   font-weight: bold;
   color: #e0e0e0;
+  font-size: 0.9rem;
+  letter-spacing: 1px;
 }
-.controls button {
+.buttons {
+  display: flex;
+  gap: 0.5rem;
+}
+.ctrl-btn {
   background: #333;
   color: #ccc;
   border: none;
-  padding: 0.3rem 0.5rem;
+  padding: 0.3rem 0.6rem;
   border-radius: 4px;
-  margin-right: 0.2rem;
+  font-weight: bold;
   cursor: pointer;
+  transition: all 0.2s;
 }
-.controls button:hover {
-  background: #444;
+.ctrl-btn.active {
+  background: #ff4757;
+  color: white;
 }
-.volume input {
-  width: 150px;
+.ctrl-btn.solo.active {
+  background: #ffa502;
+  color: white;
+}
+.vol-slider {
+  width: 100%;
+}
+.waveform-container {
+  flex-grow: 1;
+  background-color: #1a1a1a;
+  border-radius: 4px;
+  overflow: hidden;
+  height: 60px;
 }
 .actions {
   margin-top: 2rem;
@@ -97,5 +285,6 @@ const emit = defineEmits<{
 }
 .export-btn:hover {
   background-color: #42d392;
+  color: #121212;
 }
 </style>

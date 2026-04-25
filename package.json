@@ -13,7 +13,8 @@
     "@tauri-apps/api": "^2",
     "@tauri-apps/plugin-dialog": "^2.7.0",
     "@tauri-apps/plugin-opener": "^2",
-    "vue": "^3.5.13"
+    "vue": "^3.5.13",
+    "wavesurfer.js": "^7.12.6"
   },
   "devDependencies": {
     "@tauri-apps/cli": "^2",

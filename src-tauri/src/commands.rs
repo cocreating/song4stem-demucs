@@ -129,7 +129,31 @@ pub fn cancel_separation(state: State<'_, AppState>) -> Result<(), AppError> {
 }
 
 #[tauri::command]
-pub fn export_stems(target_dir: String) -> Result<(), AppError> {
-    println!("Exporting stems to {}", target_dir);
-    Ok(())
+pub fn export_stems(state: State<'_, AppState>, target_dir: String) -> Result<(), AppError> {
+    let job = state.active_job.lock().unwrap().clone();
+    
+    if let Some(job) = job {
+        if job.state != JobState::Completed {
+            return Err(AppError::InvalidState("Job is not completed yet".to_string()));
+        }
+        
+        if let Some(stems) = job.stems {
+            let target = std::path::Path::new(&target_dir);
+            
+            // Create target dir if it doesn't exist
+            std::fs::create_dir_all(target).map_err(AppError::Io)?;
+            
+            for stem in stems {
+                let source = std::path::Path::new(&stem.file_path);
+                if source.exists() {
+                    let file_name = source.file_name().unwrap();
+                    let dest = target.join(file_name);
+                    std::fs::copy(source, dest).map_err(AppError::Io)?;
+                }
+            }
+            return Ok(());
+        }
+    }
+    
+    Err(AppError::InvalidState("No completed job to export".to_string()))
 }

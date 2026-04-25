@@ -288,7 +288,7 @@ Acceptance:
 - one real input song produces 4 output stems
 - failure paths return actionable errors
 
-### Phase 4: Playback and export completion (Status: Next)
+### Phase 4: Playback and export completion (Status: Complete)
 
 - render preview waveforms
 - stem audition
@@ -299,7 +299,7 @@ Acceptance:
 - exported stems open in external tools
 - mixer controls work on real stems
 
-### Phase 5: Quality and packaging pass
+### Phase 5: Quality and packaging pass (Status: Next)
 
 - benchmark common track lengths
 - improve status messaging

@@ -26,7 +26,7 @@ The application follows a standard **Tauri** architecture, bridging a modern web
 - **What it is**: Standard Cascading Style Sheets without heavy utility frameworks like Tailwind.
 - **Purpose**: Provides absolute control over the premium, dynamic aesthetic of the app. It relies on standard CSS variables (`index.css`) for theming and micro-animations.
 
-### Web Audio API / Wavesurfer.js (Upcoming Phase 4)
+### Web Audio API / Wavesurfer.js
 - **What it is**: Browser-native APIs and libraries for manipulating and visualizing audio.
 - **Purpose**: Used in the "Mixer" UI to render audio waveforms and synchronize the playback of the 4 separated audio stems with millisecond precision.
 
