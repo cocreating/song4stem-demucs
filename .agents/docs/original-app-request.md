@@ -1,4 +1,4 @@
-# Spleeter-First App Request
+# Original App Request (Migrated to Demucs)
 
 This document is the implementation request for building a new application from scratch that uses audio source separation as the primary feature. Originally designed around Deezer Spleeter, the app now uses **Meta's Demucs** (Hybrid Transformer) as the primary separation engine due to Spleeter's broken TensorFlow compatibility on Apple Silicon.
 
@@ -276,11 +276,11 @@ Acceptance:
 - provider readiness appears in UI
 - invalid providers cannot start jobs
 
-### Phase 3: Spleeter runtime integration (Status: Complete)
+### Phase 3: Demucs Runtime Integration (Status: Complete)
 
-- implement `SpleeterProvider`
-- add Python + `ffmpeg` readiness checks
-- shell out to Spleeter CLI
+- implement `DemucsProvider` sidecar execution
+- add PyInstaller sidecar binary build script
+- shell out to Tauri `tauri-plugin-shell`
 - collect and normalize outputs
 
 Acceptance:
@@ -299,17 +299,17 @@ Acceptance:
 - exported stems open in external tools
 - mixer controls work on real stems
 
-### Phase 5: Quality and packaging pass (Status: Next)
+### Phase 5: Quality and packaging pass (Status: Complete)
 
-- benchmark common track lengths
-- improve status messaging
+- bundle Python environment via PyInstaller
+- link sidecar to Tauri `tauri.conf.json`
+- verify `.dmg` output locally
 - document installation constraints
-- test packaging and distribution
 
 Acceptance:
 
-- install/run docs are accurate
-- runtime blockers are reported clearly
+- `.dmg` generates a completely self-contained installer
+- runtime blockers are eliminated by the bundled sidecar
 
 ## 13) Acceptance criteria for v1
 

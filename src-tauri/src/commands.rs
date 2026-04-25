@@ -110,7 +110,7 @@ pub async fn start_separation(
             println!("Progress for job {}: {}", progress.job_id, progress.message);
         });
 
-        match provider.separate(request, progress_callback, cancel_token).await {
+        match provider.separate(app_handle.clone(), request, progress_callback, cancel_token).await {
             Ok(result) => {
                 let mut guard = app_state.active_job.lock().unwrap();
                 if let Some(ref mut current_job) = *guard {
@@ -156,6 +156,8 @@ pub fn export_stems(state: State<'_, AppState>, target_dir: String) -> Result<()
         
         if let Some(stems) = job.stems {
             let target = std::path::Path::new(&target_dir);
+            let original_path = std::path::Path::new(&job.file_path);
+            let original_name = original_path.file_stem().unwrap_or_default().to_string_lossy();
             
             // Create target dir if it doesn't exist
             std::fs::create_dir_all(target).map_err(AppError::Io)?;
@@ -163,8 +165,9 @@ pub fn export_stems(state: State<'_, AppState>, target_dir: String) -> Result<()
             for stem in stems {
                 let source = std::path::Path::new(&stem.file_path);
                 if source.exists() {
-                    let file_name = source.file_name().unwrap();
-                    let dest = target.join(file_name);
+                    let file_name = source.file_name().unwrap().to_string_lossy();
+                    let new_file_name = format!("{}_{}", original_name, file_name);
+                    let dest = target.join(new_file_name);
                     std::fs::copy(source, dest).map_err(AppError::Io)?;
                 }
             }

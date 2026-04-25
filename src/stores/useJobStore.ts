@@ -21,7 +21,7 @@ export function useJobStore() {
       activeJob.value = null;
       const job = await startSeparation(filePath);
       console.log('[JobStore] start_separation returned:', JSON.stringify(job));
-      if (!activeJob.value || activeJob.value.state === 'Queued') {
+      if (!activeJob.value || (activeJob.value as Job).state === 'Queued') {
         activeJob.value = job;
       }
     } catch (e) {

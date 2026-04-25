@@ -13,6 +13,7 @@ pub trait SeparationProvider: Send + Sync {
     
     async fn separate(
         &self,
+        app_handle: tauri::AppHandle,
         request: SeparationRequest,
         progress_callback: Box<dyn Fn(ProviderProgress) + Send>,
         cancel_token: CancellationToken,
@@ -36,6 +37,7 @@ impl SeparationProvider for MockProvider {
 
     async fn separate(
         &self,
+        _app_handle: tauri::AppHandle,
         request: SeparationRequest,
         progress_callback: Box<dyn Fn(ProviderProgress) + Send>,
         cancel_token: CancellationToken,

@@ -1,6 +1,6 @@
 # Stack Overview & Logic
 
-This document provides a clear, high-level explanation of the technology stack used in **song4Stem Spleeter Edition**. It is designed for both junior developers and AI agents to understand the core architecture, libraries, and their distinct roles.
+This document provides a clear, high-level explanation of the technology stack used in **song4Stem Demucs Edition**. It is designed for both junior developers and AI agents to understand the core architecture, libraries, and their distinct roles.
 
 ## Architecture Overview
 
@@ -60,14 +60,14 @@ The application follows a standard **Tauri** architecture, bridging a modern web
 - **What it is**: A Python-based source separation library powered by PyTorch, using a Hybrid Transformer architecture (`htdemucs`).
 - **Purpose**: The actual "brain" of the app. It takes a single audio file and uses AI to split it into 4 distinct tracks (Vocals, Drums, Bass, Other).
 - **Why Demucs over Spleeter**: Spleeter (by Deezer) was the original engine, but its TensorFlow dependency is hopelessly broken on modern Apple Silicon Macs (produces identical stems due to TF version incompatibilities). Demucs works natively on Apple Silicon, is actively maintained, and produces significantly better separation quality.
-- **Integration Logic**: Our Rust backend verifies that Python and Demucs are installed in the project's `.venv`, then spawns Demucs as a completely separate background child process (`python -m demucs -o <output_dir> <input_file>`). Rust monitors its progress, catches any errors, and maps the output files (from `<output_dir>/htdemucs/<file_stem>/`) back into the Tauri application.
+- **Integration Logic (Sidecar)**: To avoid forcing the user to install Python and manage a `.venv`, we package Demucs and all its PyTorch dependencies into a massive, single executable binary using `PyInstaller`. Our Rust backend uses the Tauri `shell` plugin to spawn this binary as a background "sidecar" process (`demucs-cli -o <output_dir> <input_file>`). Rust streams its `stdout` progress, catches errors, and maps the output files back into the Tauri application.
 
 ---
 
 ## Summary of the Data Flow
 1. User drops an audio file into the **Vue** UI.
 2. Vue sends the file path to **Tauri (Rust)** via an IPC command (`invoke('start_separation')`).
-3. Rust validates the file, creates a **Tokio** async task, and spawns the **Demucs** Python process.
-4. While Demucs works, Rust streams progress updates back to Vue via Tauri Events (`app_handle.emit()`).
+3. Rust validates the file, creates a **Tokio** async task, and spawns the bundled **Demucs** sidecar binary.
+4. While the Demucs sidecar works, Rust streams progress updates back to Vue via Tauri Events (`app_handle.emit()`).
 5. When Demucs finishes, it writes 4 `.wav` files to a temporary directory. Rust reads these paths and returns a `SeparationResult` object to Vue.
 6. Vue loads the 4 `.wav` files into the **Web Audio API** to render waveforms and allow the user to mix/export them.
