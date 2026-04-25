@@ -7,8 +7,8 @@ This document provides a clear, high-level explanation of the technology stack u
 The application follows a standard **Tauri** architecture, bridging a modern web frontend with a fast, system-native backend.
 
 1. **Frontend (UI/UX)**: Built with web technologies. Handles user interactions, file drag-and-drop, audio playback, and rendering dynamic visualizations.
-2. **Backend (Core Logic)**: Built in Rust. Handles OS-level operations, file system access, concurrency, and orchestrating the Spleeter Python engine.
-3. **External Engine**: The Deezer Spleeter Python CLI, which does the heavy machine learning audio separation.
+2. **Backend (Core Logic)**: Built in Rust. Handles OS-level operations, file system access, concurrency, and orchestrating the Demucs Python engine.
+3. **External Engine**: Meta's Demucs (Hybrid Transformer) Python library, which does the heavy machine learning audio separation.
 
 ---
 
@@ -44,29 +44,30 @@ The application follows a standard **Tauri** architecture, bridging a modern web
 
 ### Tokio
 - **What it is**: An asynchronous runtime for Rust.
-- **Purpose**: Allows our backend to perform heavy operations (like waiting for Spleeter to finish a 5-minute song separation) without freezing the app or blocking system threads. We use `tokio::spawn` and `tokio::select!` for async execution and instantaneous job cancellation.
+- **Purpose**: Allows our backend to perform heavy operations (like waiting for Demucs to finish a 5-minute song separation) without freezing the app or blocking system threads. We use `tokio::spawn` and `tokio::select!` for async execution and instantaneous job cancellation.
 
 ### Thiserror & Tokio-Util
 - **What they are**: Utility crates (libraries) for Rust.
 - **Purpose**: 
   - `thiserror`: Creates strongly-typed, beautifully formatted error messages (`AppError`) that safely cross the Tauri IPC bridge to the frontend.
-  - `tokio-util (CancellationToken)`: Allows us to instantly abort a background Spleeter process the moment a user clicks "Cancel".
+  - `tokio-util (CancellationToken)`: Allows us to instantly abort a background Demucs process the moment a user clicks "Cancel".
 
 ---
 
 ## The Machine Learning Engine
 
-### Spleeter (by Deezer)
-- **What it is**: A Python-based source separation library powered by TensorFlow.
+### Demucs (by Meta / Facebook Research)
+- **What it is**: A Python-based source separation library powered by PyTorch, using a Hybrid Transformer architecture (`htdemucs`).
 - **Purpose**: The actual "brain" of the app. It takes a single audio file and uses AI to split it into 4 distinct tracks (Vocals, Drums, Bass, Other).
-- **Integration Logic**: Our Rust backend verifies that Python and Spleeter are installed on the user's OS, then spawns Spleeter as a completely separate background child process (`python -m spleeter separate...`). Rust monitors its progress, catches any errors, and maps the output files back into the Tauri application.
+- **Why Demucs over Spleeter**: Spleeter (by Deezer) was the original engine, but its TensorFlow dependency is hopelessly broken on modern Apple Silicon Macs (produces identical stems due to TF version incompatibilities). Demucs works natively on Apple Silicon, is actively maintained, and produces significantly better separation quality.
+- **Integration Logic**: Our Rust backend verifies that Python and Demucs are installed in the project's `.venv`, then spawns Demucs as a completely separate background child process (`python -m demucs -o <output_dir> <input_file>`). Rust monitors its progress, catches any errors, and maps the output files (from `<output_dir>/htdemucs/<file_stem>/`) back into the Tauri application.
 
 ---
 
 ## Summary of the Data Flow
-1. User drops an `.mp3` into the **Vue** UI.
+1. User drops an audio file into the **Vue** UI.
 2. Vue sends the file path to **Tauri (Rust)** via an IPC command (`invoke('start_separation')`).
-3. Rust validates the file, creates a **Tokio** async task, and spawns the **Spleeter** Python process.
-4. While Spleeter works, Rust streams progress updates back to Vue via Tauri Events (`app_handle.emit()`).
-5. When Spleeter finishes, it writes 4 `.wav` files to a temporary directory. Rust reads these paths and returns a `SeparationResult` object to Vue.
+3. Rust validates the file, creates a **Tokio** async task, and spawns the **Demucs** Python process.
+4. While Demucs works, Rust streams progress updates back to Vue via Tauri Events (`app_handle.emit()`).
+5. When Demucs finishes, it writes 4 `.wav` files to a temporary directory. Rust reads these paths and returns a `SeparationResult` object to Vue.
 6. Vue loads the 4 `.wav` files into the **Web Audio API** to render waveforms and allow the user to mix/export them.

@@ -1,6 +1,6 @@
 # Spleeter-First App Request
 
-This document is the implementation request for building a new application from scratch that uses Deezer Spleeter as the primary separation provider.
+This document is the implementation request for building a new application from scratch that uses audio source separation as the primary feature. Originally designed around Deezer Spleeter, the app now uses **Meta's Demucs** (Hybrid Transformer) as the primary separation engine due to Spleeter's broken TensorFlow compatibility on Apple Silicon.
 
 ## 1) Product brief
 
@@ -12,14 +12,14 @@ This document is the implementation request for building a new application from 
   - bass
   - other
 - Primary inference engine:
-  - Spleeter 4-stem provider
+  - Demucs htdemucs (Hybrid Transformer) 4-stem provider (replaced Spleeter due to TF incompatibility on Apple Silicon)
 - Secondary inference strategy:
   - optional pluggable provider contract for future backends
 
 ## 2) Product goals
 
 - Deliver a simple local-first stem separation workflow.
-- Make Spleeter the default and primary provider.
+- Make Demucs the default and primary provider (originally Spleeter, switched due to TensorFlow incompatibilities).
 - Keep the app usable by non-technical creators.
 - Preserve a provider abstraction so newer backends can be added later.
 - Treat provider readiness as a first-class UX concept.

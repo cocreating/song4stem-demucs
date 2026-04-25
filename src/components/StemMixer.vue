@@ -31,9 +31,10 @@ onMounted(async () => {
   trackMutes.value = props.stems.map(() => false);
   trackSolos.value = props.stems.map(() => false);
 
-  props.stems.forEach((stem, index) => {
+  // Initialize all instances first
+  for (let index = 0; index < props.stems.length; index++) {
     const container = waveformContainers.value[index];
-    if (!container) return;
+    if (!container) continue;
 
     const ws = WaveSurfer.create({
       container,
@@ -41,14 +42,10 @@ onMounted(async () => {
       progressColor: '#647eff',
       cursorColor: '#ffffff',
       height: 60,
-      normalize: true,
       barWidth: 2,
       barGap: 1,
       barRadius: 2,
     });
-
-    const assetUrl = convertFileSrc(stem.file_path);
-    ws.load(assetUrl);
 
     ws.on('ready', () => {
       readyCount++;
@@ -76,7 +73,21 @@ onMounted(async () => {
     });
 
     wavesurfers.value.push(ws);
-  });
+  }
+
+  // Load them sequentially to prevent freezing the UI
+  for (let index = 0; index < props.stems.length; index++) {
+    const ws = wavesurfers.value[index];
+    const stem = props.stems[index];
+    if (ws && stem) {
+      const assetUrl = convertFileSrc(stem.file_path);
+      try {
+        await ws.load(assetUrl);
+      } catch (err) {
+        console.error('Error loading stem:', stem.name, err);
+      }
+    }
+  }
 });
 
 onUnmounted(() => {

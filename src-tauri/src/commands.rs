@@ -35,14 +35,20 @@ pub async fn start_separation(
     state: State<'_, AppState>,
     file_path: String,
 ) -> Result<Job, AppError> {
-    if let Some(current_job) = state.active_job.lock().unwrap().clone() {
-        if matches!(current_job.state, JobState::Queued | JobState::Running) {
-            return Err(AppError::InvalidState("A separation job is already in progress.".to_string()));
+    // Check for existing active job (scoped lock)
+    {
+        let job_guard = state.active_job.lock().unwrap();
+        if let Some(ref current_job) = *job_guard {
+            if matches!(current_job.state, JobState::Queued | JobState::Running) {
+                return Err(AppError::InvalidState("A separation job is already in progress.".to_string()));
+            }
         }
     }
 
-    let provider_id = state.active_provider_id.lock().unwrap().clone()
-        .ok_or_else(|| AppError::InvalidState("No active provider selected".to_string()))?;
+    let provider_id = {
+        state.active_provider_id.lock().unwrap().clone()
+            .ok_or_else(|| AppError::InvalidState("No active provider selected".to_string()))?
+    };
 
     let job_id = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_millis().to_string();
     let job = Job {
@@ -53,10 +59,17 @@ pub async fn start_separation(
         error: None,
     };
     
-    *state.active_job.lock().unwrap() = Some(job.clone());
+    // Store the job (scoped lock)
+    {
+        *state.active_job.lock().unwrap() = Some(job.clone());
+    }
     
     let cancel_token = CancellationToken::new();
-    *state.active_job_cancel_token.lock().unwrap() = Some(cancel_token.clone());
+    {
+        *state.active_job_cancel_token.lock().unwrap() = Some(cancel_token.clone());
+    }
+    
+    let return_job = job.clone();
     
     tokio::spawn(async move {
         let app_state = app_handle.state::<AppState>();
@@ -64,14 +77,15 @@ pub async fn start_separation(
         let provider = match app_state.registry.get(&provider_id) {
             Some(p) => p,
             None => {
-                if let Some(mut current_job) = app_state.active_job.lock().unwrap().clone() {
-                    if current_job.id == job_id {
-                        current_job.state = JobState::Failed;
-                        current_job.error = Some("Provider not found".to_string());
-                        *app_state.active_job.lock().unwrap() = Some(current_job.clone());
-                        let _ = app_handle.emit("song4stem://job-failed", current_job);
-                    }
-                }
+                let job = Job {
+                    id: job_id.clone(),
+                    file_path: file_path.clone(),
+                    state: JobState::Failed,
+                    stems: None,
+                    error: Some("Provider not found".to_string()),
+                };
+                *app_state.active_job.lock().unwrap() = Some(job.clone());
+                let _ = app_handle.emit("job-failed", &job);
                 return;
             }
         };
@@ -81,11 +95,14 @@ pub async fn start_separation(
             input_file: file_path,
         };
 
-        if let Some(mut current_job) = app_state.active_job.lock().unwrap().clone() {
-            if current_job.id == job_id {
-                current_job.state = JobState::Running;
-                *app_state.active_job.lock().unwrap() = Some(current_job.clone());
-                let _ = app_handle.emit("song4stem://job-progress", current_job);
+        // Update state to Running
+        {
+            let mut guard = app_state.active_job.lock().unwrap();
+            if let Some(ref mut current_job) = *guard {
+                if current_job.id == job_id {
+                    current_job.state = JobState::Running;
+                    let _ = app_handle.emit("job-progress", current_job.clone());
+                }
             }
         }
 
@@ -95,29 +112,29 @@ pub async fn start_separation(
 
         match provider.separate(request, progress_callback, cancel_token).await {
             Ok(result) => {
-                if let Some(mut current_job) = app_state.active_job.lock().unwrap().clone() {
+                let mut guard = app_state.active_job.lock().unwrap();
+                if let Some(ref mut current_job) = *guard {
                     if current_job.id == job_id && !matches!(current_job.state, JobState::Failed) {
                         current_job.state = JobState::Completed;
                         current_job.stems = Some(result.stems);
-                        *app_state.active_job.lock().unwrap() = Some(current_job.clone());
-                        let _ = app_handle.emit("song4stem://job-completed", current_job);
+                        let _ = app_handle.emit("job-completed", current_job.clone());
                     }
                 }
             },
             Err(e) => {
-                if let Some(mut current_job) = app_state.active_job.lock().unwrap().clone() {
+                let mut guard = app_state.active_job.lock().unwrap();
+                if let Some(ref mut current_job) = *guard {
                     if current_job.id == job_id {
                         current_job.state = JobState::Failed;
                         current_job.error = Some(e.to_string());
-                        *app_state.active_job.lock().unwrap() = Some(current_job.clone());
-                        let _ = app_handle.emit("song4stem://job-failed", current_job);
+                        let _ = app_handle.emit("job-failed", current_job.clone());
                     }
                 }
             }
         }
     });
 
-    Ok(job)
+    Ok(return_job)
 }
 
 #[tauri::command]

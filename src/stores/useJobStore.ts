@@ -17,9 +17,15 @@ export function useJobStore() {
 
   const startJob = async (filePath: string) => {
     try {
-      activeJob.value = await startSeparation(filePath);
+      console.log('[JobStore] Starting job for:', filePath);
+      activeJob.value = null;
+      const job = await startSeparation(filePath);
+      console.log('[JobStore] start_separation returned:', JSON.stringify(job));
+      if (!activeJob.value || activeJob.value.state === 'Queued') {
+        activeJob.value = job;
+      }
     } catch (e) {
-      console.error('Failed to start job', e);
+      console.error('[JobStore] Failed to start job:', e);
     }
   };
 
@@ -43,23 +49,30 @@ export function useJobStore() {
   };
 
   const setupListeners = async () => {
-    await listen<Job>('song4stem://job-progress', (event) => {
-      if (activeJob.value && activeJob.value.id === event.payload.id) {
+    console.log('[JobStore] Setting up event listeners...');
+    
+    await listen<Job>('job-progress', (event) => {
+      console.log('[JobStore] Received job-progress:', JSON.stringify(event.payload));
+      if (!activeJob.value || activeJob.value.id === event.payload.id) {
         activeJob.value = event.payload;
       }
     });
 
-    await listen<Job>('song4stem://job-completed', (event) => {
-      if (activeJob.value && activeJob.value.id === event.payload.id) {
+    await listen<Job>('job-completed', (event) => {
+      console.log('[JobStore] Received job-completed:', JSON.stringify(event.payload));
+      if (!activeJob.value || activeJob.value.id === event.payload.id) {
         activeJob.value = event.payload;
       }
     });
 
-    await listen<Job>('song4stem://job-failed', (event) => {
-      if (activeJob.value && activeJob.value.id === event.payload.id) {
+    await listen<Job>('job-failed', (event) => {
+      console.log('[JobStore] Received job-failed:', JSON.stringify(event.payload));
+      if (!activeJob.value || activeJob.value.id === event.payload.id) {
         activeJob.value = event.payload;
       }
     });
+    
+    console.log('[JobStore] Event listeners ready');
   };
 
   return {

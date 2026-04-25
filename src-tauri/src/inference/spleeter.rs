@@ -23,13 +23,8 @@ impl Default for SpleeterProvider {
 
 impl SpleeterProvider {
     pub fn new() -> Self {
-        let python_cmd = if Self::command_exists("python3") {
-            "python3"
-        } else if Self::command_exists("python") {
-            "python"
-        } else {
-            ""
-        };
+        // Try to find the project .venv first, then fall back to system Python
+        let python_cmd = Self::find_python();
 
         let mut can_run = true;
         let mut reason = None;
@@ -37,18 +32,15 @@ impl SpleeterProvider {
         if python_cmd.is_empty() {
             can_run = false;
             reason = Some("Python is not installed or not in PATH.".to_string());
-        } else if !Self::command_exists("ffmpeg") {
+        } else if !Self::demucs_installed(&python_cmd) {
             can_run = false;
-            reason = Some("FFmpeg is not installed or not in PATH.".to_string());
-        } else if !Self::spleeter_installed(python_cmd) {
-            can_run = false;
-            reason = Some("Spleeter is not installed in the Python environment.".to_string());
+            reason = Some("Demucs is not installed in the Python environment.".to_string());
         }
 
         let readiness = if can_run { ProviderReadiness::Ready } else { ProviderReadiness::Stub };
 
         Self {
-            python_cmd: python_cmd.to_string(),
+            python_cmd,
             descriptor: ProviderDescriptor {
                 id: "spleeter".to_string(),
                 display_name: "Spleeter (Deezer)".to_string(),
@@ -57,6 +49,47 @@ impl SpleeterProvider {
                 can_run,
                 unavailable_reason: reason,
             }
+        }
+    }
+
+    fn find_python() -> String {
+        // 1. Check for .venv in the project directory (next to the src-tauri folder)
+        let venv_candidates = vec![
+            // When running in dev mode, CWD is the project root
+            std::path::PathBuf::from(".venv/bin/python3"),
+            // Also try relative to the executable
+            std::env::current_exe()
+                .ok()
+                .and_then(|p| p.parent().map(|pp| pp.join("../../../.venv/bin/python3")))
+                .unwrap_or_default(),
+        ];
+
+        for candidate in &venv_candidates {
+            if candidate.exists() {
+                // IMPORTANT: Do NOT canonicalize — that follows symlinks and resolves
+                // to the system Python, losing access to venv site-packages.
+                // Instead, get the absolute path of the parent dir and join the filename.
+                if let Some(parent) = candidate.parent() {
+                    if let Ok(abs_parent) = std::fs::canonicalize(parent) {
+                        if let Some(filename) = candidate.file_name() {
+                            let abs_path = abs_parent.join(filename);
+                            if let Some(path_str) = abs_path.to_str() {
+                                println!("[SpleeterProvider] Found venv Python at: {}", path_str);
+                                return path_str.to_string();
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // 2. Fall back to system Python
+        if Self::command_exists("python3") {
+            "python3".to_string()
+        } else if Self::command_exists("python") {
+            "python".to_string()
+        } else {
+            String::new()
         }
     }
 
@@ -91,9 +124,9 @@ impl SpleeterProvider {
         }
     }
 
-    fn spleeter_installed(python_cmd: &str) -> bool {
+    fn demucs_installed(python_cmd: &str) -> bool {
         let status = StdCommand::new(python_cmd)
-            .args(["-c", "import spleeter"])
+            .args(["-c", "import demucs"])
             .stdout(Stdio::null())
             .stderr(Stdio::null())
             .status();
@@ -135,20 +168,22 @@ impl SeparationProvider for SpleeterProvider {
 
         progress_callback(ProviderProgress {
             job_id: request.job_id.clone(),
-            message: "Running Spleeter... This may take a while depending on your hardware.".to_string(),
+            message: "Running Demucs separation... This may take a while depending on your hardware.".to_string(),
         });
 
         let mut child = AsyncCommand::new(&self.python_cmd)
             .args([
-                "-m", "spleeter", "separate",
-                "-p", "spleeter:4stems",
+                "-m", "demucs",
                 "-o", output_dir.to_str().unwrap(),
                 request.input_file.as_str()
             ])
-            .stdout(Stdio::null())
-            .stderr(Stdio::null())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
             .spawn()
-            .map_err(|e| AppError::Process(format!("Failed to spawn Spleeter process: {}", e)))?;
+            .map_err(|e| AppError::Process(format!("Failed to spawn Demucs process: {}", e)))?;
+
+        // Take stderr handle before waiting so we can read it on failure
+        let stderr_handle = child.stderr.take();
 
         // Race the child process against the cancellation token
         tokio::select! {
@@ -156,11 +191,19 @@ impl SeparationProvider for SpleeterProvider {
                 match status_res {
                     Ok(status) => {
                         if !status.success() {
-                            return Err(AppError::Process(format!("Spleeter failed with status: {}", status)));
+                            let mut stderr_text = String::new();
+                            if let Some(mut stderr) = stderr_handle {
+                                use tokio::io::AsyncReadExt;
+                                let _ = stderr.read_to_string(&mut stderr_text).await;
+                            }
+                            let combined = format!("Demucs failed ({})\n{}", 
+                                status, stderr_text.chars().take(500).collect::<String>());
+                            println!("[SpleeterProvider] {}", combined);
+                            return Err(AppError::Process(combined));
                         }
                     }
                     Err(e) => {
-                        return Err(AppError::Process(format!("Error waiting for Spleeter process: {}", e)));
+                        return Err(AppError::Process(format!("Error waiting for Demucs process: {}", e)));
                     }
                 }
             }
@@ -170,7 +213,8 @@ impl SeparationProvider for SpleeterProvider {
             }
         }
 
-        let stems_dir = output_dir.join(&file_stem);
+        // Demucs outputs to <output_dir>/htdemucs/<file_stem>/
+        let stems_dir = output_dir.join("htdemucs").join(&file_stem);
 
         let stems = vec!["vocals", "drums", "bass", "other"];
         let mut stem_tracks = Vec::new();

@@ -25,7 +25,7 @@ pub struct MockProvider;
 impl SeparationProvider for MockProvider {
     fn descriptor(&self) -> ProviderDescriptor {
         ProviderDescriptor {
-            id: "spleeter".to_string(),
+            id: "mock".to_string(),
             display_name: "Spleeter (Mock)".to_string(),
             description: "Default 4-stem separation (Mock implementation)".to_string(),
             readiness: ProviderReadiness::Ready,
@@ -64,10 +64,10 @@ impl SeparationProvider for MockProvider {
         Ok(SeparationResult {
             job_id: request.job_id,
             stems: vec![
-                StemTrack { name: "vocals".to_string(), file_path: "/mock/stems/vocals.wav".to_string() },
-                StemTrack { name: "drums".to_string(), file_path: "/mock/stems/drums.wav".to_string() },
-                StemTrack { name: "bass".to_string(), file_path: "/mock/stems/bass.wav".to_string() },
-                StemTrack { name: "other".to_string(), file_path: "/mock/stems/other.wav".to_string() },
+                StemTrack { name: "vocals".to_string(), file_path: request.input_file.clone() },
+                StemTrack { name: "drums".to_string(), file_path: request.input_file.clone() },
+                StemTrack { name: "bass".to_string(), file_path: request.input_file.clone() },
+                StemTrack { name: "other".to_string(), file_path: request.input_file.clone() },
             ]
         })
     }
