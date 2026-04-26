@@ -1,7 +1,8 @@
 # Song4Stem
-[![Ask DeepWiki](https://deepwiki.com/badge.svg)](https://deepwiki.com/cocreating/song4stem-demucs)
 A local desktop application for 4-stem separation powered by Meta's Demucs (Hybrid Transformer).
 Built with Tauri v2, Vue 3, TypeScript, and Rust.
+
+[![Ask DeepWiki](https://deepwiki.com/badge.svg)](https://deepwiki.com/cocreating/song4stem-demucs)
 
 ## Architecture Overview
 

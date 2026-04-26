@@ -35,7 +35,7 @@ const handleExport = async () => {
 
 <template>
   <main class="container">
-    <h1>Song4Stem</h1>
+    <h1>Song4Stem (by J.S.A.)</h1>
 
     <!-- Provider Selection -->
     <div v-if="!isLoading" class="provider-info">
@@ -79,9 +79,10 @@ const handleExport = async () => {
   min-height: 100vh;
 }
 h1 {
-  text-align: left;
+ text-align: left;
   background: -webkit-linear-gradient(45deg, #42d392, #647eff);
-
+  -webkit-background-clip: text;
+  background-clip: text;
   -webkit-text-fill-color: transparent;
   margin-bottom: 0.2rem;
 }
