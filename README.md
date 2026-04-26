@@ -1,4 +1,4 @@
-# song4Stem Demucs Edition
+# Song4Stem
 
 A local desktop application for 4-stem separation powered by Meta's Demucs (Hybrid Transformer). 
 Built with Tauri v2, Vue 3, TypeScript, and Rust.
@@ -14,7 +14,9 @@ Built with Tauri v2, Vue 3, TypeScript, and Rust.
 The Rust backend acts as the single source of truth for the application's state, tracking available inference providers, their readiness, and active jobs. The Vue frontend reads this state and sends typed commands to Rust via Tauri's IPC bridge.
 
 ## How it Works
-The application bundles a pre-compiled Python environment and Demucs into a single standalone binary using PyInstaller. When you run the application, Rust uses the Tauri Shell plugin to spawn the Demucs sidecar, stream progress via standard output, and then the frontend reads the generated `.wav` files using the Web Audio API.
+The application bundles Demucs, PyTorch, TorchAudio, TorchCodec, and the `htdemucs` model into a standalone PyInstaller sidecar. When you run the application, Rust uses the Tauri Shell plugin to spawn `demucs-cli`, stream process status, and then the frontend reads the generated `.wav` files using the Web Audio API.
+
+The build script validates the official `htdemucs` checkpoint by checksum prefix and downloads it from Meta's public Demucs model host if it is missing.
 
 ## Development Setup
 
@@ -23,16 +25,23 @@ The application bundles a pre-compiled Python environment and Demucs into a sing
    npm install
    ```
 
-2. **Run Development Server**
+2. **Prepare Python Environment**
    ```bash
-   # First time only: you must build the Python sidecar before Tauri can run it!
-   cd scripts
-   ./build_sidecar.sh
-   cd ..
-   
+   python3 -m venv .venv
+   .venv/bin/python -m pip install -U pip
+   .venv/bin/python -m pip install pyinstaller demucs torch torchaudio torchcodec
+   ```
+
+3. **Build the Demucs Sidecar**
+   ```bash
+   ./scripts/build_sidecar.sh
+   ```
+
+4. **Run Development Server**
+   ```bash
    npm run tauri dev
    ```
-   *Note: Building the sidecar for the first time will take a while and require a local Python environment to package PyTorch. The build script validates the bundled `htdemucs` model and downloads it from Meta's public Demucs model host if it is missing.*
+   *Note: Building the sidecar takes a while because PyInstaller packages PyTorch and the Demucs runtime.*
 
 ## Production Build
 
@@ -40,6 +49,30 @@ To build the standalone `.app` and `.dmg` installer for macOS:
 ```bash
 npm run tauri build
 ```
+
+Expected macOS artifacts:
+- `src-tauri/target/release/bundle/macos/Song4Stem.app`
+- `src-tauri/target/release/bundle/dmg/Song4Stem_0.1.0_aarch64.dmg`
+
+## Verified Flow
+
+The current working flow has been tested on macOS Apple Silicon:
+1. Build `demucs-cli` with `./scripts/build_sidecar.sh`.
+2. Build `Song4Stem.app` with `npm run tauri build`.
+3. Launch the compiled app.
+4. Select an audio file.
+5. Confirm Demucs writes `bass.wav`, `drums.wav`, `other.wav`, and `vocals.wav`.
+
+## Cleaning Generated Files
+
+These generated files and folders are safe to delete and can be rebuilt:
+```bash
+rm -rf dist build demucs-cli.spec models silent.wav src-tauri/target src-tauri/gen
+```
+
+Keep `src-tauri/binaries/` if you want `cargo check` and `npm run tauri build` to work immediately. If you delete it, run `./scripts/build_sidecar.sh` before the next Tauri build.
+
+Keep `.venv/` and `node_modules/` if you want fast local rebuilds. Delete them only when you are ready to reinstall Python and JavaScript dependencies.
 
 ## Recommended IDE Setup
 

@@ -1,4 +1,4 @@
-use crate::inference::{ProviderRegistry, MockProvider, Job, SpleeterProvider};
+use crate::inference::{ProviderRegistry, MockProvider, Job, DemucsProvider};
 use std::sync::Mutex;
 use tokio_util::sync::CancellationToken;
 
@@ -18,11 +18,11 @@ impl Default for AppState {
 impl AppState {
     pub fn new() -> Self {
         let mut registry = ProviderRegistry::new();
-        registry.register(Box::new(SpleeterProvider::new()));
+        registry.register(Box::new(DemucsProvider::new()));
         registry.register(Box::new(MockProvider));
         
         Self {
-            active_provider_id: Mutex::new(Some("spleeter".to_string())),
+            active_provider_id: Mutex::new(Some("demucs".to_string())),
             active_job: Mutex::new(None),
             active_job_cancel_token: Mutex::new(None),
             registry,

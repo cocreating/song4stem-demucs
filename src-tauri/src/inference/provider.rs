@@ -27,7 +27,7 @@ impl SeparationProvider for MockProvider {
     fn descriptor(&self) -> ProviderDescriptor {
         ProviderDescriptor {
             id: "mock".to_string(),
-            display_name: "Spleeter (Mock)".to_string(),
+            display_name: "Demucs (Mock)".to_string(),
             description: "Default 4-stem separation (Mock implementation)".to_string(),
             readiness: ProviderReadiness::Ready,
             can_run: true,

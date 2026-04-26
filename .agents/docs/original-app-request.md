@@ -4,7 +4,7 @@ This document is the implementation request for building a new application from 
 
 ## 1) Product brief
 
-- Product name: `song4Stem Spleeter Edition` (working title)
+- Product name: `Song4Stem`
 - Product type: local desktop application
 - Primary job: import one song and export 4 stems:
   - vocals
@@ -74,7 +74,7 @@ This document is the implementation request for building a new application from 
 
 ### Provider management
 
-- Spleeter shown as the default provider
+- Demucs shown as the default provider
 - Provider status surface:
   - ready
   - planned
@@ -231,7 +231,7 @@ The frontend should never infer provider readiness on its own. It should render 
 - `src-tauri/src/audio.rs`
 - `src-tauri/src/error.rs`
 - `src-tauri/src/inference/mod.rs`
-- `src-tauri/src/inference/providers/spleeter.rs`
+- `src-tauri/src/inference/demucs.rs`
 - `src/types/models.ts`
 - `src/services/tauri-client.ts`
 - `src/stores/useSeparatorStore.ts`
@@ -302,8 +302,11 @@ Acceptance:
 ### Phase 5: Quality and packaging pass (Status: Complete)
 
 - bundle Python environment via PyInstaller
+- bundle and validate the official `htdemucs` checkpoint
+- handle PyTorch 2.6+ checkpoint loading for the trusted bundled model
+- collect TorchCodec so the frozen sidecar can save WAV files
 - link sidecar to Tauri `tauri.conf.json`
-- verify `.dmg` output locally
+- verify `Song4Stem.app` and `.dmg` output locally
 - document installation constraints
 
 Acceptance:
@@ -311,11 +314,25 @@ Acceptance:
 - `.dmg` generates a completely self-contained installer
 - runtime blockers are eliminated by the bundled sidecar
 
+### Phase 6: Rename and cleanup pass (Status: Complete)
+
+- rename app metadata from `tauri-app` to `Song4Stem`
+- rename Rust crate/library to `song4stem` / `song4stem_lib`
+- rename provider implementation from `SpleeterProvider` to `DemucsProvider`
+- rename bundle identifier to `com.song4stem.demucs`
+- document safe generated-file cleanup
+
+Acceptance:
+
+- compiled macOS bundle is `Song4Stem.app`
+- app bundle metadata reports `Song4Stem`, `com.song4stem.demucs`, and executable `song4stem`
+- bundled sidecar produces `bass.wav`, `drums.wav`, `other.wav`, and `vocals.wav`
+
 ## 13) Acceptance criteria for v1
 
 - User can import one song and separate it locally.
-- Spleeter is the default provider.
-- If Spleeter is not runnable, the app explains why before start.
+- Demucs is the default provider.
+- If Demucs is not runnable, the app explains why before start.
 - Separation produces 4 valid WAV stem files.
 - User can audition and export stems.
 - App never silently falls back to another provider.

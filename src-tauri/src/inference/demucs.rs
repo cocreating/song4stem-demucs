@@ -10,21 +10,21 @@ use crate::inference::models::{
 };
 use crate::inference::provider::SeparationProvider;
 
-pub struct SpleeterProvider {
+pub struct DemucsProvider {
     descriptor: ProviderDescriptor,
 }
 
-impl Default for SpleeterProvider {
+impl Default for DemucsProvider {
     fn default() -> Self {
         Self::new()
     }
 }
 
-impl SpleeterProvider {
+impl DemucsProvider {
     pub fn new() -> Self {
         Self {
             descriptor: ProviderDescriptor {
-                id: "spleeter".to_string(), // Keep ID for backwards compatibility
+                id: "demucs".to_string(),
                 display_name: "Demucs (Built-in)".to_string(),
                 description: "4-stem source separation using Meta's Demucs Hybrid Transformer".to_string(),
                 can_run: true,
@@ -36,7 +36,7 @@ impl SpleeterProvider {
 }
 
 #[async_trait]
-impl SeparationProvider for SpleeterProvider {
+impl SeparationProvider for DemucsProvider {
     fn descriptor(&self) -> ProviderDescriptor {
         self.descriptor.clone()
     }
@@ -112,7 +112,7 @@ impl SeparationProvider for SpleeterProvider {
             if code != 0 {
                 let combined = format!("Demucs failed (exit code {})\n{}", 
                     code, stderr_text.chars().take(500).collect::<String>());
-                println!("[SpleeterProvider] {}", combined);
+                println!("[DemucsProvider] {}", combined);
                 return Err(AppError::Process(combined));
             }
         } else {

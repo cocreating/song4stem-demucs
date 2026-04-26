@@ -5,11 +5,11 @@ Packaging a modern ML pipeline (like Demucs + PyTorch) inside a lightweight Taur
 Here are the 4 primary strategies for packaging this application for end users, along with their pros and cons.
 
 ## Option 1: Tauri Bundle + Bundled Python Sidecar (PyInstaller)
-**How it works**: We use `PyInstaller` to freeze the Demucs Python script, the Python interpreter, and all dependencies (PyTorch, torchaudio, etc.) into a single, massive executable file. We then register this binary as a Tauri "Sidecar". When Tauri builds the `.dmg` or `.app`, it embeds this massive binary inside the app bundle.
+**How it works**: We use `PyInstaller` to freeze the Demucs Python script, the Python interpreter, and all dependencies (PyTorch, TorchAudio, TorchCodec, etc.) into a single executable file. We also bundle the official `htdemucs` checkpoint. We then register this binary as a Tauri sidecar. When Tauri builds the `.dmg` or `.app`, it embeds this binary inside the app bundle.
 
 | Pros | Cons |
 |---|---|
-| **Zero setup** for the end-user (download and double-click). | **Massive app size** (~1GB to 1.5GB) due to embedded PyTorch. |
+| **Zero setup** for the end-user (download and double-click). | **Large app size** due to embedded PyTorch and the model. The verified Apple Silicon DMG is about 211MB, but size can vary by dependency versions. |
 | Works on machines that do not have Python installed. | Build process is slow and resource-intensive. |
 | Tauri sidecar is a first-class, officially supported feature. | Requires separate CI/CD builds for every OS/Architecture (e.g., Apple Silicon vs Intel). |
 | Predictable environment (no system dependency conflicts). | First-time startup of the sidecar process is slow because PyInstaller has to extract the environment to a temporary folder. |
@@ -49,6 +49,23 @@ Here are the 4 primary strategies for packaging this application for end users, 
 ### Conclusion & Implementation
 For this commercial/consumer desktop app, **we have officially selected and implemented Option 1 (PyInstaller Sidecar)**. 
 
-While this results in a massive app size (~1.5GB) due to the bundled PyTorch/Demucs environment, it is the only viable path to provide a zero-setup, double-click experience for the end-user. It completely bypasses the Spleeter/TensorFlow incompatibility issues on Apple Silicon and eliminates the massive support burden of requiring users to manage their own Python environments. 
+While this results in a larger app due to the bundled PyTorch/Demucs environment, it is the most practical path to provide a zero-setup, double-click experience for the end-user. It completely bypasses the Spleeter/TensorFlow incompatibility issues on Apple Silicon and eliminates the support burden of requiring users to manage their own Python environments. 
 
-The build pipeline uses `scripts/build_sidecar.sh` to compile Demucs via PyInstaller, and Tauri automatically bundles the resulting `demucs-cli` binary into the `.app` and `.dmg` installers as a sidecar.
+The build pipeline uses `scripts/build_sidecar.sh` to:
+1. Create or reuse a local `models/` cache.
+2. Download `955717e8-8726e21a.th` if the `htdemucs` checkpoint is missing.
+3. Validate the checkpoint checksum prefix.
+4. Compile Demucs via PyInstaller with TorchAudio, TorchCodec, and the bundled model repo.
+5. Copy the resulting `demucs-cli-<target-triple>` binary into `src-tauri/binaries/`.
+
+Tauri automatically bundles the resulting sidecar into `Song4Stem.app` and `Song4Stem_0.1.0_aarch64.dmg`.
+
+### Safe Cleanup
+
+The following generated outputs are safe to delete when disk usage grows:
+
+```bash
+rm -rf dist build demucs-cli.spec models silent.wav src-tauri/target src-tauri/gen
+```
+
+Deleting `models/` means the next sidecar build will download the model again. Keep `src-tauri/binaries/` if you want `cargo check` and `npm run tauri build` to work immediately. Deleting `src-tauri/binaries/` is safe only when you plan to run `./scripts/build_sidecar.sh` before the next Tauri build.

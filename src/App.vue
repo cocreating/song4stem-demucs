@@ -28,15 +28,14 @@ const handleExport = async () => {
   });
   if (selectedDir && typeof selectedDir === 'string') {
     await performExport(selectedDir);
-    alert('Mock export complete to ' + selectedDir);
+    alert('Export complete to ' + selectedDir);
   }
 };
 </script>
 
 <template>
   <main class="container">
-    <h1>song4Stem Spleeter Edition</h1>
-    <p>Phase 1: Workflow Shell</p>
+    <h1>Song4Stem</h1>
 
     <!-- Provider Selection -->
     <div v-if="!isLoading" class="provider-info">

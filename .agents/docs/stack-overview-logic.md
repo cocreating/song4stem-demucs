@@ -1,6 +1,6 @@
 # Stack Overview & Logic
 
-This document provides a clear, high-level explanation of the technology stack used in **song4Stem Demucs Edition**. It is designed for both junior developers and AI agents to understand the core architecture, libraries, and their distinct roles.
+This document provides a clear, high-level explanation of the technology stack used in **Song4Stem**. It is designed for both junior developers and AI agents to understand the core architecture, libraries, and their distinct roles.
 
 ## Architecture Overview
 
@@ -60,7 +60,9 @@ The application follows a standard **Tauri** architecture, bridging a modern web
 - **What it is**: A Python-based source separation library powered by PyTorch, using a Hybrid Transformer architecture (`htdemucs`).
 - **Purpose**: The actual "brain" of the app. It takes a single audio file and uses AI to split it into 4 distinct tracks (Vocals, Drums, Bass, Other).
 - **Why Demucs over Spleeter**: Spleeter (by Deezer) was the original engine, but its TensorFlow dependency is hopelessly broken on modern Apple Silicon Macs (produces identical stems due to TF version incompatibilities). Demucs works natively on Apple Silicon, is actively maintained, and produces significantly better separation quality.
-- **Integration Logic (Sidecar)**: To avoid forcing the user to install Python and manage a `.venv`, we package Demucs and all its PyTorch dependencies into a massive, single executable binary using `PyInstaller`. Our Rust backend uses the Tauri `shell` plugin to spawn this binary as a background "sidecar" process (`demucs-cli -o <output_dir> <input_file>`). Rust streams its `stdout` progress, catches errors, and maps the output files back into the Tauri application.
+- **Integration Logic (Sidecar)**: To avoid forcing the user to install Python and manage a `.venv`, we package Demucs, PyTorch, TorchAudio, TorchCodec, and the `htdemucs` model into a single executable binary using `PyInstaller`. Our Rust backend uses the Tauri `shell` plugin to spawn this binary as a background sidecar process (`demucs-cli -o <output_dir> <input_file>`). Rust watches process output, catches errors, and maps the output files back into the Tauri application.
+- **Model Handling**: `scripts/build_sidecar.sh` creates a local `models/` cache, downloads the official `955717e8-8726e21a.th` checkpoint if missing, validates its checksum prefix, and includes it in the PyInstaller bundle. `scripts/demucs_entry.py` injects the bundled model repository at runtime.
+- **Runtime Compatibility**: The sidecar entrypoint scopes a PyTorch 2.6+ `weights_only=False` compatibility shim to the trusted bundled model path. The PyInstaller command also collects TorchCodec and enables multiprocessing freeze support so the compiled sidecar can save WAV outputs reliably.
 
 ---
 
@@ -68,6 +70,14 @@ The application follows a standard **Tauri** architecture, bridging a modern web
 1. User drops an audio file into the **Vue** UI.
 2. Vue sends the file path to **Tauri (Rust)** via an IPC command (`invoke('start_separation')`).
 3. Rust validates the file, creates a **Tokio** async task, and spawns the bundled **Demucs** sidecar binary.
-4. While the Demucs sidecar works, Rust streams progress updates back to Vue via Tauri Events (`app_handle.emit()`).
+4. While the Demucs sidecar works, Rust keeps the active job state updated and emits Tauri Events (`app_handle.emit()`).
 5. When Demucs finishes, it writes 4 `.wav` files to a temporary directory. Rust reads these paths and returns a `SeparationResult` object to Vue.
 6. Vue loads the 4 `.wav` files into the **Web Audio API** to render waveforms and allow the user to mix/export them.
+
+## Verified Build Artifacts
+
+The final renamed macOS build produces:
+- `src-tauri/target/release/bundle/macos/Song4Stem.app`
+- `src-tauri/target/release/bundle/dmg/Song4Stem_0.1.0_aarch64.dmg`
+
+The compiled app has been verified to spawn the bundled sidecar and produce `bass.wav`, `drums.wav`, `other.wav`, and `vocals.wav`.
