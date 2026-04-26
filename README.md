@@ -32,7 +32,7 @@ The application bundles a pre-compiled Python environment and Demucs into a sing
    
    npm run tauri dev
    ```
-   *Note: Building the sidecar for the first time will take a while and require a local Python environment to package PyTorch.*
+   *Note: Building the sidecar for the first time will take a while and require a local Python environment to package PyTorch. The build script validates the bundled `htdemucs` model and downloads it from Meta's public Demucs model host if it is missing.*
 
 ## Production Build
 

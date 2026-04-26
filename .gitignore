@@ -26,9 +26,12 @@ dist-ssr
 # Python virtual environment
 .venv/
 
+# Downloaded Demucs model cache and local test audio
+models/
+silent.wav
+
 # PyInstaller build directories
 build/
 demucs-cli.spec
 # Tauri sidecar binaries
 src-tauri/binaries/
-
