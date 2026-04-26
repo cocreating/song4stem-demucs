@@ -36,6 +36,8 @@ pub struct Job {
     pub id: String,
     pub file_path: String,
     pub state: JobState,
+    pub progress_percent: Option<f32>,
+    pub progress_message: Option<String>,
     pub stems: Option<Vec<StemTrack>>,
     pub error: Option<String>,
 }
@@ -50,6 +52,7 @@ pub struct SeparationRequest {
 pub struct ProviderProgress {
     pub job_id: String,
     pub message: String,
+    pub percent: Option<f32>,
 }
 
 #[derive(Debug, Clone)]

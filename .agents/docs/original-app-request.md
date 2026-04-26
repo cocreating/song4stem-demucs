@@ -293,11 +293,13 @@ Acceptance:
 - render preview waveforms
 - stem audition
 - export real WAV outputs
+- show active separation progress with a determinate progress bar
 
 Acceptance:
 
 - exported stems open in external tools
 - mixer controls work on real stems
+- separation jobs show progress stage text and a percent indicator while running
 
 ### Phase 5: Quality and packaging pass (Status: Complete)
 
@@ -328,11 +330,27 @@ Acceptance:
 - app bundle metadata reports `Song4Stem`, `com.song4stem.demucs`, and executable `song4stem`
 - bundled sidecar produces `bass.wav`, `drums.wav`, `other.wav`, and `vocals.wav`
 
+### Phase 7: Progress indicator pass (Status: Complete)
+
+- add `progress_percent` and `progress_message` to backend/frontend job models
+- parse Demucs tqdm-style sidecar output in `DemucsProvider`
+- emit progress updates through the existing `job-progress` Tauri event
+- render progress stage text and a determinate progress bar in `JobProgress.vue`
+- add Rust tests for Demucs progress parsing
+
+Acceptance:
+
+- frontend build passes
+- Rust check passes
+- progress parser tests pass
+- users can see separation activity while stem processing is running
+
 ## 13) Acceptance criteria for v1
 
 - User can import one song and separate it locally.
 - Demucs is the default provider.
 - If Demucs is not runnable, the app explains why before start.
+- Running jobs display current progress while Demucs works.
 - Separation produces 4 valid WAV stem files.
 - User can audition and export stems.
 - App never silently falls back to another provider.

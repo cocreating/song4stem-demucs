@@ -60,7 +60,7 @@ const handleExport = async () => {
     <div v-if="activeJob && activeJob.state === 'Completed' && activeJob.stems">
       <JobProgress :job="activeJob" @cancel="cancelJob" />
       <StemMixer :stems="activeJob.stems" @export="handleExport" />
-      
+
       <div class="new-job-action">
         <button class="new-job-btn" @click="activeJob = null">Start New Job</button>
       </div>
@@ -81,7 +81,7 @@ const handleExport = async () => {
 h1 {
   text-align: left;
   background: -webkit-linear-gradient(45deg, #42d392, #647eff);
-  -webkit-background-clip: text;
+
   -webkit-text-fill-color: transparent;
   margin-bottom: 0.2rem;
 }

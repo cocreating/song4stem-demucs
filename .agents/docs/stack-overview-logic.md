@@ -6,8 +6,8 @@ This document provides a clear, high-level explanation of the technology stack u
 
 The application follows a standard **Tauri** architecture, bridging a modern web frontend with a fast, system-native backend.
 
-1. **Frontend (UI/UX)**: Built with web technologies. Handles user interactions, file drag-and-drop, audio playback, and rendering dynamic visualizations.
-2. **Backend (Core Logic)**: Built in Rust. Handles OS-level operations, file system access, concurrency, and orchestrating the Demucs Python engine.
+1. **Frontend (UI/UX)**: Built with web technologies. Handles user interactions, file drag-and-drop, job progress display, audio playback, and rendering dynamic visualizations.
+2. **Backend (Core Logic)**: Built in Rust. Handles OS-level operations, file system access, concurrency, progress state, and orchestrating the Demucs Python engine.
 3. **External Engine**: Meta's Demucs (Hybrid Transformer) Python library, which does the heavy machine learning audio separation.
 
 ---
@@ -63,6 +63,7 @@ The application follows a standard **Tauri** architecture, bridging a modern web
 - **Integration Logic (Sidecar)**: To avoid forcing the user to install Python and manage a `.venv`, we package Demucs, PyTorch, TorchAudio, TorchCodec, and the `htdemucs` model into a single executable binary using `PyInstaller`. Our Rust backend uses the Tauri `shell` plugin to spawn this binary as a background sidecar process (`demucs-cli -o <output_dir> <input_file>`). Rust watches process output, catches errors, and maps the output files back into the Tauri application.
 - **Model Handling**: `scripts/build_sidecar.sh` creates a local `models/` cache, downloads the official `955717e8-8726e21a.th` checkpoint if missing, validates its checksum prefix, and includes it in the PyInstaller bundle. `scripts/demucs_entry.py` injects the bundled model repository at runtime.
 - **Runtime Compatibility**: The sidecar entrypoint scopes a PyTorch 2.6+ `weights_only=False` compatibility shim to the trusted bundled model path. The PyInstaller command also collects TorchCodec and enables multiprocessing freeze support so the compiled sidecar can save WAV outputs reliably.
+- **Progress Reporting**: The Rust `DemucsProvider` parses Demucs/tqdm percent output from the sidecar process and maps it into the active `Job` as `progress_percent` and `progress_message`. The frontend listens to the existing `job-progress` event and renders a determinate progress bar while separation runs.
 
 ---
 
@@ -70,9 +71,10 @@ The application follows a standard **Tauri** architecture, bridging a modern web
 1. User drops an audio file into the **Vue** UI.
 2. Vue sends the file path to **Tauri (Rust)** via an IPC command (`invoke('start_separation')`).
 3. Rust validates the file, creates a **Tokio** async task, and spawns the bundled **Demucs** sidecar binary.
-4. While the Demucs sidecar works, Rust keeps the active job state updated and emits Tauri Events (`app_handle.emit()`).
-5. When Demucs finishes, it writes 4 `.wav` files to a temporary directory. Rust reads these paths and returns a `SeparationResult` object to Vue.
-6. Vue loads the 4 `.wav` files into the **Web Audio API** to render waveforms and allow the user to mix/export them.
+4. While the Demucs sidecar works, Rust parses progress output, keeps the active job state updated, and emits Tauri Events (`app_handle.emit()`).
+5. Vue renders the job state, progress message, and progress bar from those events.
+6. When Demucs finishes, it writes 4 `.wav` files to a temporary directory. Rust reads these paths and returns a `SeparationResult` object to Vue.
+7. Vue loads the 4 `.wav` files into the **Web Audio API** to render waveforms and allow the user to mix/export them.
 
 ## Verified Build Artifacts
 

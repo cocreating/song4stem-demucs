@@ -20,6 +20,8 @@ export interface Job {
   id: string;
   file_path: string;
   state: JobState;
+  progress_percent: number | null;
+  progress_message: string | null;
   stems: StemTrack[] | null;
   error: string | null;
 }

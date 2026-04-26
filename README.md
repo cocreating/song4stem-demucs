@@ -1,6 +1,6 @@
 # Song4Stem
-
-A local desktop application for 4-stem separation powered by Meta's Demucs (Hybrid Transformer). 
+[![Ask DeepWiki](https://deepwiki.com/badge.svg)](https://deepwiki.com/cocreating/song4stem-demucs)
+A local desktop application for 4-stem separation powered by Meta's Demucs (Hybrid Transformer).
 Built with Tauri v2, Vue 3, TypeScript, and Rust.
 
 ## Architecture Overview
@@ -11,10 +11,10 @@ Built with Tauri v2, Vue 3, TypeScript, and Rust.
 - **Inference Engine**: Demucs (packaged as a Tauri Sidecar via PyInstaller)
 
 ### State Management
-The Rust backend acts as the single source of truth for the application's state, tracking available inference providers, their readiness, and active jobs. The Vue frontend reads this state and sends typed commands to Rust via Tauri's IPC bridge.
+The Rust backend acts as the single source of truth for the application's state, tracking available inference providers, their readiness, active jobs, and separation progress. The Vue frontend reads this state and sends typed commands to Rust via Tauri's IPC bridge.
 
 ## How it Works
-The application bundles Demucs, PyTorch, TorchAudio, TorchCodec, and the `htdemucs` model into a standalone PyInstaller sidecar. When you run the application, Rust uses the Tauri Shell plugin to spawn `demucs-cli`, stream process status, and then the frontend reads the generated `.wav` files using the Web Audio API.
+The application bundles Demucs, PyTorch, TorchAudio, TorchCodec, and the `htdemucs` model into a standalone PyInstaller sidecar. When you run the application, Rust uses the Tauri Shell plugin to spawn `demucs-cli`, parse Demucs progress output into job progress events, and then the frontend reads the generated `.wav` files using the Web Audio API.
 
 The build script validates the official `htdemucs` checkpoint by checksum prefix and downloads it from Meta's public Demucs model host if it is missing.
 
@@ -61,7 +61,8 @@ The current working flow has been tested on macOS Apple Silicon:
 2. Build `Song4Stem.app` with `npm run tauri build`.
 3. Launch the compiled app.
 4. Select an audio file.
-5. Confirm Demucs writes `bass.wav`, `drums.wav`, `other.wav`, and `vocals.wav`.
+5. Confirm the job progress bar advances while Demucs separates the track.
+6. Confirm Demucs writes `bass.wav`, `drums.wav`, `other.wav`, and `vocals.wav`.
 
 ## Cleaning Generated Files
 

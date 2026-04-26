@@ -1,21 +1,22 @@
 use async_trait::async_trait;
-use tokio_util::sync::CancellationToken;
 use tokio::time::{sleep, Duration};
+use tokio_util::sync::CancellationToken;
 
 use crate::error::AppError;
 use crate::inference::models::{
-    ProviderDescriptor, ProviderProgress, ProviderReadiness, SeparationRequest, SeparationResult, StemTrack
+    ProviderDescriptor, ProviderProgress, ProviderReadiness, SeparationRequest, SeparationResult,
+    StemTrack,
 };
 
 #[async_trait]
 pub trait SeparationProvider: Send + Sync {
     fn descriptor(&self) -> ProviderDescriptor;
-    
+
     async fn separate(
         &self,
         app_handle: tauri::AppHandle,
         request: SeparationRequest,
-        progress_callback: Box<dyn Fn(ProviderProgress) + Send>,
+        progress_callback: Box<dyn Fn(ProviderProgress) + Send + Sync>,
         cancel_token: CancellationToken,
     ) -> Result<SeparationResult, AppError>;
 }
@@ -39,7 +40,7 @@ impl SeparationProvider for MockProvider {
         &self,
         _app_handle: tauri::AppHandle,
         request: SeparationRequest,
-        progress_callback: Box<dyn Fn(ProviderProgress) + Send>,
+        progress_callback: Box<dyn Fn(ProviderProgress) + Send + Sync>,
         cancel_token: CancellationToken,
     ) -> Result<SeparationResult, AppError> {
         tokio::select! {
@@ -52,6 +53,7 @@ impl SeparationProvider for MockProvider {
         progress_callback(ProviderProgress {
             job_id: request.job_id.clone(),
             message: "Running separation...".to_string(),
+            percent: Some(20.0),
         });
 
         for _ in 0..6 {
@@ -63,14 +65,32 @@ impl SeparationProvider for MockProvider {
             }
         }
 
+        progress_callback(ProviderProgress {
+            job_id: request.job_id.clone(),
+            message: "Preparing separated stems...".to_string(),
+            percent: Some(95.0),
+        });
+
         Ok(SeparationResult {
             job_id: request.job_id,
             stems: vec![
-                StemTrack { name: "vocals".to_string(), file_path: request.input_file.clone() },
-                StemTrack { name: "drums".to_string(), file_path: request.input_file.clone() },
-                StemTrack { name: "bass".to_string(), file_path: request.input_file.clone() },
-                StemTrack { name: "other".to_string(), file_path: request.input_file.clone() },
-            ]
+                StemTrack {
+                    name: "vocals".to_string(),
+                    file_path: request.input_file.clone(),
+                },
+                StemTrack {
+                    name: "drums".to_string(),
+                    file_path: request.input_file.clone(),
+                },
+                StemTrack {
+                    name: "bass".to_string(),
+                    file_path: request.input_file.clone(),
+                },
+                StemTrack {
+                    name: "other".to_string(),
+                    file_path: request.input_file.clone(),
+                },
+            ],
         })
     }
 }
