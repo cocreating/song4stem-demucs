@@ -7,15 +7,15 @@ echo "Building Demucs PyInstaller Sidecar..."
 cd "$(dirname "$0")/.."
 
 MODEL_DIR="models"
-MODEL_FILE="$MODEL_DIR/955717e8-8726e21a.th"
-MODEL_CONFIG="$MODEL_DIR/htdemucs.yaml"
-MODEL_URL="https://dl.fbaipublicfiles.com/demucs/hybrid_transformer/955717e8-8726e21a.th"
-MODEL_CHECKSUM_PREFIX="8726e21a"
+MODEL_FILE="$MODEL_DIR/5c90dfd2-34c22ccb.th"
+MODEL_CONFIG="$MODEL_DIR/htdemucs_6s.yaml"
+MODEL_URL="https://dl.fbaipublicfiles.com/demucs/hybrid_transformer/5c90dfd2-34c22ccb.th"
+MODEL_CHECKSUM_PREFIX="34c22ccb"
 
 mkdir -p "$MODEL_DIR"
 
 if [ ! -f "$MODEL_CONFIG" ]; then
-  printf "models: ['955717e8']\n" > "$MODEL_CONFIG"
+  printf "models: ['5c90dfd2']\n" > "$MODEL_CONFIG"
 fi
 
 if [ ! -f "$MODEL_FILE" ]; then

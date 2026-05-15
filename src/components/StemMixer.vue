@@ -146,7 +146,7 @@ const applyVolumes = () => {
 <template>
   <div class="mixer">
     <div class="mixer-header">
-      <h2>4-Stem Mixer</h2>
+      <h2>{{ stems.length }}-Stem Mixer</h2>
       <button 
         class="play-btn" 
         :disabled="!allReady"

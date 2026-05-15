@@ -1,5 +1,5 @@
 # Song4Stem
-A local desktop application for 4-stem separation powered by Meta's Demucs (Hybrid Transformer).
+A local desktop application for 6-stem separation powered by Meta's Demucs (Hybrid Transformer).
 Built with Tauri v2, Vue 3, TypeScript, and Rust.
 
 [![Ask DeepWiki](https://deepwiki.com/badge.svg)](https://deepwiki.com/cocreating/song4stem-demucs)
@@ -15,9 +15,9 @@ Built with Tauri v2, Vue 3, TypeScript, and Rust.
 The Rust backend acts as the single source of truth for the application's state, tracking available inference providers, their readiness, active jobs, and separation progress. The Vue frontend reads this state and sends typed commands to Rust via Tauri's IPC bridge.
 
 ## How it Works
-The application bundles Demucs, PyTorch, TorchAudio, TorchCodec, and the `htdemucs` model into a standalone PyInstaller sidecar. When you run the application, Rust uses the Tauri Shell plugin to spawn `demucs-cli`, parse Demucs progress output into job progress events, and then the frontend reads the generated `.wav` files using the Web Audio API.
+The application bundles Demucs, PyTorch, TorchAudio, TorchCodec, and the `htdemucs_6s` model into a standalone PyInstaller sidecar. When you run the application, Rust uses the Tauri Shell plugin to spawn `demucs-cli`, parse Demucs progress output into job progress events, and then the frontend reads the generated `.wav` files using the Web Audio API.
 
-The build script validates the official `htdemucs` checkpoint by checksum prefix and downloads it from Meta's public Demucs model host if it is missing.
+The build script validates the official `htdemucs_6s` checkpoint by checksum prefix and downloads it from Meta's public Demucs model host if it is missing.
 
 ## Development Setup
 
@@ -63,7 +63,7 @@ The current working flow has been tested on macOS Apple Silicon:
 3. Launch the compiled app.
 4. Select an audio file.
 5. Confirm the job progress bar advances while Demucs separates the track.
-6. Confirm Demucs writes `bass.wav`, `drums.wav`, `other.wav`, and `vocals.wav`.
+6. Confirm Demucs writes `bass.wav`, `drums.wav`, `other.wav`, `vocals.wav`, `guitar.wav`, and `piano.wav`.
 
 ## Cleaning Generated Files
 

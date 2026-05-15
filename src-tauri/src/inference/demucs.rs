@@ -54,7 +54,7 @@ impl DemucsProvider {
             descriptor: ProviderDescriptor {
                 id: "demucs".to_string(),
                 display_name: "Demucs (Built-in)".to_string(),
-                description: "4-stem source separation using Meta's Demucs Hybrid Transformer"
+                description: "6-stem source separation using Meta's Demucs Hybrid Transformer"
                     .to_string(),
                 can_run: true,
                 readiness: ProviderReadiness::Ready,
@@ -102,6 +102,8 @@ impl SeparationProvider for DemucsProvider {
             .sidecar("demucs-cli")
             .map_err(|e| AppError::Process(format!("Failed to find sidecar: {}", e)))?
             .args([
+                "-n",
+                "htdemucs_6s",
                 "-o",
                 output_dir.to_str().unwrap(),
                 request.input_file.as_str(),
@@ -188,10 +190,10 @@ impl SeparationProvider for DemucsProvider {
             )));
         }
 
-        // Demucs outputs to <output_dir>/htdemucs/<file_stem>/
-        let stems_dir = output_dir.join("htdemucs").join(&file_stem);
+        // Demucs outputs to <output_dir>/htdemucs_6s/<file_stem>/
+        let stems_dir = output_dir.join("htdemucs_6s").join(&file_stem);
 
-        let stems = vec!["vocals", "drums", "bass", "other"];
+        let stems = vec!["vocals", "drums", "bass", "other", "guitar", "piano"];
         let mut stem_tracks = Vec::new();
 
         for stem in stems {
