@@ -1,7 +1,7 @@
 [package]
 name = "song4stem"
 version = "0.1.0"
-description = "4-stem audio separation powered by Demucs"
+description = "6-stem audio separation powered by Demucs"
 authors = ["you"]
 edition = "2021"
 
